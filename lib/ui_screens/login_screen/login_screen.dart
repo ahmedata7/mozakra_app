@@ -31,43 +31,37 @@ class LoginScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset("assets/images/Frame 2.png"),
+                Image.asset("assets/images/mozakra_img.png"),
               ],
             ),
           ),
           Column(
             children: [
           Padding(
-            padding: const EdgeInsets.only(top: 8.0,left: 8.0,bottom: 2.0,right: 8.0),
-            child: Container(
-              color: Color(0xFF81D4FA),
-              child: TextField(
-              decoration: InputDecoration(
-              enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: Colors.black54, width: 2.0),
-              ),
-              hintText: 'Email',
-              hintStyle: TextStyle(
-                color: Colors.black45
-              ),
-              prefixIcon: Icon(Icons.mail_outline),
-              ),
-              ),
+            padding: const EdgeInsets.only(top: 8.0,left: 20.0,bottom: 4.0,right: 20.0),
+            child: TextField(
+            decoration: InputDecoration(
+            enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.black54, width: 2.0),
+            ),
+            hintText: 'Email',
+            hintStyle: TextStyle(
+              color: Colors.black45
+            ),
+            prefixIcon: Icon(Icons.mail_outline),
+            ),
             ),
           ),
               Padding(
-                padding: const EdgeInsets.only(top: 8.0,left: 8.0,bottom: 2.0,right: 8.0),
-                child: Container(
-                  color: Color(0xFF81D4FA),
-                  child: TextField(
-                    decoration:
-                    InputDecoration(
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.black54, width: 2.0),
-                      ),
-                      hintText: 'Password',
-                      prefixIcon: Icon(Icons.password_outlined),
+                padding: const EdgeInsets.only(top: 8.0,left: 20.0,bottom: 2.0,right: 20.0),
+                child: TextField(
+                  decoration:
+                  InputDecoration(
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.black54, width: 2.0),
                     ),
+                    hintText: 'Password',
+                    prefixIcon: Icon(Icons.password_outlined),
                   ),
                 ),
               ),

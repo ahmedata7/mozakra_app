@@ -1,9 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:mozakra_app/ui_screens/home/ai_tabs/ai_screen.dart';
 import 'package:mozakra_app/ui_screens/home/bottom_items.dart';
+import 'package:mozakra_app/ui_screens/home/buttom_nav_items.dart';
+import 'package:mozakra_app/ui_screens/home/home_tab/home_screen_itms.dart';
+import 'package:mozakra_app/ui_screens/home/subjects_tabs/subjects_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
 static const String routeName = "home-screen";
 
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int selectedIndex = 0;
+  var tabs = [HomeScreenItms(),SubjectsScreen(),AiScreen()];
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -37,54 +48,26 @@ static const String routeName = "home-screen";
         backgroundColor: Colors.transparent,
       ),
       backgroundColor: Color(0xFF6690E0),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(15.0),
-            child: Row(
-              children: [
-                Text('Hi Ahmed,',style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w600,
-                ),),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Row(
-              children: [
-                Text('Subjects,',style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),),
-              ],
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              InkWell(
-                onTap: (){},
-                  child: Image.asset("assets/images/Ask_ai_img.png",)),
-            ],
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                BottomItems(title: "maths", onClick: (){}),
-                BottomItems(title: "Chemstry", onClick: (){}),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Row(children: [
-              BottomItems(title: "Electronics", onClick: (){}),
-              BottomItems(title: "English", onClick: (){}),
-            ],),
-          ),
-        ],
-      ),
+      body: tabs[selectedIndex],
+
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: ClipRRect(
+          borderRadius: BorderRadiusGeometry.circular(30),
+          child: BottomNavigationBar(
+              onTap:(index){
+                setState(() {
+                  selectedIndex = index ;
+                });
+              } ,
+              currentIndex: selectedIndex,
+              items: [
+                BottomNavItem('Home', 'assets/images/home_ic.png'),
+                BottomNavItem('Subjects', 'assets/images/subjects_ic.png'),
+                BottomNavItem('Ask Me', 'assets/images/ai_ic.png')
+              ]),
+        ),
+      )
     );
   }
 }

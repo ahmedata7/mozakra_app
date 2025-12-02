@@ -7,23 +7,6 @@ class LoginScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        titleSpacing:1,
-        title:Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            IconButton(onPressed: (){
-
-            }, icon: Icon(Icons.notifications),
-            ),
-            IconButton(onPressed: (){
-
-            }, icon: Icon(Icons.account_circle_rounded),
-            ),
-          ],
-        ) ,
-      ),
       body:Column(
         children: [
           Padding(

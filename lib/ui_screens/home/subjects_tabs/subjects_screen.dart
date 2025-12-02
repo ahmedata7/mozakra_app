@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:mozakra_app/ui_screens/subject_details/subject_txt_details.dart';
+import 'package:mozakra_app/ui_screens/content_screen/content_show_screen.dart';
+import 'package:mozakra_app/ui_screens/account_icon_botton/account_icon_widget.dart';
 
 class SubjectsScreen extends StatelessWidget {
-  var subjects = [
+  static const String routeName = "subjects-screen";
+  
+  final List<String> subjects = [
     "الفاتحه",
     "البقرة",
     "آل عمران",
@@ -123,13 +126,46 @@ class SubjectsScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        SizedBox(height: 10,),
         Expanded(
-          child: ListView.builder(itemBuilder: (context,index){
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0,horizontal: 20.0),
-              child: SubjectTxtDetails(index, subjects[index]),
-            );
-          },itemCount: subjects.length,),
+          child: ListView.builder(
+            itemBuilder: (context, index) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 20.0),
+                child: InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ContentShowScreen(
+                          pdfTitle: '${subjects[index]} Content',
+                          pdfNumber: '01',
+                        ),
+                      ),
+                    );
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: Container(
+                      alignment: Alignment.center,
+                      height: 60,
+                      width: double.infinity,
+                      color: Colors.white54,
+                      child: Text(
+                        subjects[index],
+                        style: const TextStyle(
+                          fontSize: 25,
+                          color: Colors.black,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+            itemCount: subjects.length,
+          ),
         )
       ],
     );

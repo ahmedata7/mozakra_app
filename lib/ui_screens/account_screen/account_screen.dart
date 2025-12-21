@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:mozakra_app/models/user_model.dart';
+import 'package:mozakra_app/services/auth_service.dart';
+import 'package:mozakra_app/ui_screens/login_screen/login_screen.dart';
 
 // Global state holder for user profile image
 class UserProfileState {
@@ -46,12 +49,24 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   late UserProfileState _profileState;
-  
+  final _authService = AuthService();
+  UserModel? _userData;
+  bool _isLoading = true;
+
   @override
   void initState() {
     super.initState();
     _profileState = UserProfileState();
     _profileState.addListener(_onProfileImageChanged);
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    final userData = await _authService.getUserData();
+    setState(() {
+      _userData = userData;
+      _isLoading = false;
+    });
   }
   
   @override
@@ -62,6 +77,39 @@ class _AccountScreenState extends State<AccountScreen> {
   
   void _onProfileImageChanged() {
     setState(() {});
+  }
+
+  Future<void> _handleLogout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Logout'),
+          content: const Text('Are you sure you want to logout?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Logout', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm == true) {
+      await _authService.logout();
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => LoginScreen()),
+          (route) => false,
+        );
+      }
+    }
   }
 
   @override
@@ -80,6 +128,13 @@ class _AccountScreenState extends State<AccountScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout, color: Colors.black),
+            onPressed: _handleLogout,
+            tooltip: 'Logout',
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -200,6 +255,27 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _buildInfoItems() {
+    if (_isLoading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(40.0),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (_userData == null) {
+      return const Padding(
+        padding: EdgeInsets.all(40.0),
+        child: Center(
+          child: Text(
+            'No user data available',
+            style: TextStyle(color: Colors.grey),
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -207,19 +283,47 @@ class _AccountScreenState extends State<AccountScreen> {
           _buildInfoItem(
             icon: Icons.person_outline,
             title: 'Name',
-            subtitle: 'Student name',
+            subtitle: _userData!.name,
           ),
           const SizedBox(height: 24),
           _buildInfoItem(
-            icon: Icons.info_outline,
-            title: 'About',
-            subtitle: 'Busy',
+            icon: Icons.alternate_email,
+            title: 'Username',
+            subtitle: _userData!.userName,
           ),
           const SizedBox(height: 24),
           _buildInfoItem(
             icon: Icons.phone_outlined,
             title: 'Phone',
-            subtitle: '+20115207345',
+            subtitle: _userData!.phone.isNotEmpty ? _userData!.phone : 'Not provided',
+          ),
+          const SizedBox(height: 24),
+          _buildInfoItem(
+            icon: Icons.verified_user_outlined,
+            title: 'Roles',
+            subtitle: _userData!.roles.join(', '),
+          ),
+          const SizedBox(height: 30),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _handleLogout,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text(
+                'LOGOUT',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
           ),
         ],
       ),

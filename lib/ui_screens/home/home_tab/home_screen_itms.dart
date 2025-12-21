@@ -1,6 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:mozakra_app/ui_screens/home/ai_tabs/ai_screen.dart';
+import 'package:mozakra_app/ui_screens/home/subjects_tabs/subjects_screen.dart';
 import 'package:mozakra_app/ui_screens/home/bottom_items.dart';
 
 class HomeScreenItms extends StatefulWidget {
@@ -107,7 +107,14 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
                 children: [
                   ElevatedButton(
                     onPressed: () {
-                      Navigator.pushNamed(context, AiScreen.routename);
+                      // Navigate to subjects screen to select a subject
+                      // Then user can navigate to transition screen from there
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const SubjectsScreen(),
+                        ),
+                      );
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,

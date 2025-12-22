@@ -3,18 +3,14 @@ class CourseModel {
   final String courseName;
   final String description;
   final String pdfUrl;
-  final String? createdAt;
-  final String? youtubePlaylistUrl;
-  final String? brief;
+  final String createdAt;
 
   CourseModel({
     required this.id,
     required this.courseName,
     required this.description,
     required this.pdfUrl,
-    this.createdAt,
-    this.youtubePlaylistUrl,
-    this.brief,
+    this.createdAt = '',
   });
 
   factory CourseModel.fromJson(Map<String, dynamic> json) {
@@ -23,9 +19,7 @@ class CourseModel {
       courseName: json['courseName'] as String,
       description: json['description'] as String? ?? '',
       pdfUrl: json['pdfUrl'] as String,
-      createdAt: json['createdAt'] as String?,
-      youtubePlaylistUrl: json['youtubePlaylistUrl'] as String?,
-      brief: json['brief'] as String?,
+      createdAt: (json['createdAt'] ?? '').toString(),
     );
   }
 
@@ -35,10 +29,9 @@ class CourseModel {
       'courseName': courseName,
       'description': description,
       'pdfUrl': pdfUrl,
-      if (createdAt != null) 'createdAt': createdAt,
-      if (youtubePlaylistUrl != null) 'youtubePlaylistUrl': youtubePlaylistUrl,
-      if (brief != null) 'brief': brief,
+      'createdAt': createdAt,
     };
   }
 }
+
 

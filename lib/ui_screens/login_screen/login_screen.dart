@@ -1,227 +1,232 @@
 import 'package:flutter/material.dart';
-import 'package:mozakra_app/services/auth_service.dart';
 import 'package:mozakra_app/ui_screens/home/home_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mozakra_app/services/user_service.dart';
+import 'package:mozakra_app/services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   static const String routeName = "login-screen";
 
+  const LoginScreen({super.key});
+
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<LoginScreen> createState() => LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _userNameController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _authService = AuthService();
-  bool _isLoading = false;
-  bool _obscurePassword = true;
-  bool _rememberMe = false;
+class LoginScreenState extends State<LoginScreen> {
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
+  final AuthService _authService = AuthService();
+  bool rememberMe = false;
+  bool isLoading = true;
+  bool isLoggingIn = false;
+  String? errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _loadRememberMePreference();
+    checkExistingLogin();
   }
 
-  Future<void> _loadRememberMePreference() async {
-    final rememberMe = await _authService.getRememberMe();
-    setState(() {
-      _rememberMe = rememberMe;
-    });
+  Future<void> checkExistingLogin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final alreadyLoggedIn = prefs.getBool('remember_me') ?? false;
+    if (!mounted) return;
+    if (alreadyLoggedIn) {
+      // User chose "remember me" previously; skip login
+      Navigator.pushReplacementNamed(context, HomeScreen.routeName);
+    } else {
+      setState(() => isLoading = false);
+    }
   }
 
-  @override
-  void dispose() {
-    _userNameController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
+  Future<void> _onLogin() async {
+    // Validate inputs
+    if (emailController.text.trim().isEmpty) {
+      setState(() {
+        errorMessage = 'Please enter your username';
+      });
+      _showErrorSnackBar('Please enter your username');
+      return;
+    }
 
-  Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) {
+    if (passwordController.text.trim().isEmpty) {
+      setState(() {
+        errorMessage = 'Please enter your password';
+      });
+      _showErrorSnackBar('Please enter your password');
       return;
     }
 
     setState(() {
-      _isLoading = true;
+      isLoggingIn = true;
+      errorMessage = null;
     });
 
     try {
+      // Call login API
       final response = await _authService.login(
-        _userNameController.text.trim(),
-        _passwordController.text,
+        userName: emailController.text.trim(),
+        password: passwordController.text.trim(),
       );
 
-      // Save remember me preference
-      await _authService.setRememberMe(_rememberMe);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(response.message),
-            backgroundColor: Colors.green,
-          ),
+      if (response.success) {
+        // Save user data to local storage
+        await UserService.saveStudentDataFromApi(
+          name: response.user.name,
+          userName: response.user.userName,
+          phone: response.user.phone,
         );
+
+        // Save remember me preference
+        final prefs = await SharedPreferences.getInstance();
+        if (rememberMe) {
+          await prefs.setBool('remember_me', true);
+        } else {
+          await prefs.remove('remember_me');
+        }
+
+        if (!mounted) return;
+
+        // Navigate to home screen
         Navigator.pushReplacementNamed(context, HomeScreen.routeName);
+      } else {
+        setState(() {
+          errorMessage = response.message;
+          isLoggingIn = false;
+        });
+        _showErrorSnackBar(response.message);
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      setState(() {
+        errorMessage = e.toString().replaceAll('Exception: ', '');
+        isLoggingIn = false;
+      });
+      _showErrorSnackBar(e.toString().replaceAll('Exception: ', ''));
     }
+  }
+
+  void _showErrorSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
     return Scaffold(
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 70.0, bottom: 30),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Image.asset("assets/images/mozakra_img.png"),
-                ],
-              ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 70.0, bottom: 30),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [Image.asset("assets/images/mozakra_img.png")],
             ),
-            Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(
-                        top: 8.0, left: 20.0, bottom: 4.0, right: 20.0),
-                    child: TextFormField(
-                      controller: _userNameController,
-                      decoration: InputDecoration(
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: Colors.black54, width: 2.0),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: Color(0xFF0288D1), width: 2.0),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: Colors.red, width: 2.0),
-                        ),
-                        hintText: 'Username',
-                        hintStyle: TextStyle(
-                          color: Colors.black45,
-                        ),
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter your username';
-                        }
-                        return null;
+          ),
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 8.0,
+                  left: 20.0,
+                  bottom: 4.0,
+                  right: 20.0,
+                ),
+                child: TextField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.black54, width: 2.0),
+                    ),
+                    hintText: 'Username',
+                    hintStyle: TextStyle(color: Colors.black45),
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: 8.0,
+                  left: 20.0,
+                  bottom: 2.0,
+                  right: 20.0,
+                ),
+                child: TextField(
+                  controller: passwordController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.black54, width: 2.0),
+                    ),
+                    hintText: 'Password',
+                    prefixIcon: Icon(Icons.password_outlined),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: rememberMe,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => rememberMe = value);
                       },
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(
-                        top: 8.0, left: 20.0, bottom: 2.0, right: 20.0),
-                    child: TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      decoration: InputDecoration(
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: Colors.black54, width: 2.0),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: Color(0xFF0288D1), width: 2.0),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: Colors.red, width: 2.0),
-                        ),
-                        hintText: 'Password',
-                        prefixIcon: Icon(Icons.password_outlined),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your password';
-                        }
-                        return null;
-                      },
+                    const Text(
+                      'Remember me',
+                      style: TextStyle(fontSize: 14, color: Colors.black87),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(
-                        top: 8.0, left: 20.0, right: 20.0),
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          value: _rememberMe,
-                          onChanged: (value) {
-                            setState(() {
-                              _rememberMe = value ?? false;
-                            });
-                          },
-                          activeColor: Color(0xFF0288D1),
-                        ),
-                        Text(
-                          'Remember Me',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 20),
-                  _isLoading
-                      ? CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0288D1)),
-                        )
-                      : ElevatedButton(
-                          onPressed: _handleLogin,
-                          child: Text(
-                            "login",
-                            style: TextStyle(
-                              fontSize: 25,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xFF0288D1),
-                            padding: EdgeInsets.symmetric(vertical: 10, horizontal: 60),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                          ),
-                        ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+              const SizedBox(height: 10),
+              ElevatedButton(
+                onPressed: isLoggingIn ? null : _onLogin,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:  Colors.blue.withOpacity(0.5),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 100,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  disabledBackgroundColor: const Color(0xFF0288D1).withOpacity(0.6),
+                ),
+                child: isLoggingIn
+                    ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+                    : const Text(
+                  "login",
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

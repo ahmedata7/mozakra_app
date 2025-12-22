@@ -20,7 +20,7 @@ class MyApp extends StatelessWidget {
         LoginScreen.routeName : (context) => LoginScreen(),
         HomeScreen.routeName : (context) => HomeScreen(),
         SubjectsScreen.routeName : (context) => SubjectsScreen(),
-        AiScreen.routename : (context) => AiScreen(),
+        AiChatApp.routeName : (context) => AiChatScreen(),
       },
     );
   }

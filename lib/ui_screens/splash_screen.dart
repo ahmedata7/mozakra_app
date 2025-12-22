@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mozakra_app/services/auth_service.dart';
+import 'package:mozakra_app/services/user_service.dart';
 import 'package:mozakra_app/ui_screens/home/home_screen.dart';
 import 'package:mozakra_app/ui_screens/login_screen/login_screen.dart';
 
@@ -21,23 +22,27 @@ class SplashScreenState extends State<SplashScreen> {
   Future<void> _checkLoginStatus() async {
     // Wait for splash screen to show for at least 2 seconds
     await Future.delayed(const Duration(seconds: 2));
-    
-    if (mounted) {
-      final rememberMe = await _authService.getRememberMe();
-      
-      // If remember me is false, clear saved credentials
-      if (!rememberMe) {
-        await _authService.logout();
-      }
-      
-      final isLoggedIn = await _authService.isLoggedIn();
-      
-      // Navigate based on login status and remember me preference
-      if (isLoggedIn && rememberMe) {
-        Navigator.pushReplacementNamed(context, HomeScreen.routeName);
-      } else {
-        Navigator.pushReplacementNamed(context, LoginScreen.routeName);
-      }
+    if (!mounted) return;
+
+    // Determine login state by presence of a stored token or user data
+    final token = await _authService.getToken();
+    if (!mounted) return;
+
+    // If no token, direct to Login
+    if (token == null || token.isEmpty) {
+      Navigator.pushReplacementNamed(context, LoginScreen.routeName);
+      return;
+    }
+
+    // Optional: ensure we have some user data cached; otherwise continue to Home
+    final hasUserData = await UserService.hasStudentData();
+    if (!mounted) return;
+
+    if (hasUserData) {
+      Navigator.pushReplacementNamed(context, HomeScreen.routeName);
+    } else {
+      // Token exists but no cached user data; still proceed to Home
+      Navigator.pushReplacementNamed(context, HomeScreen.routeName);
     }
   }
   @override
@@ -50,7 +55,6 @@ class SplashScreenState extends State<SplashScreen> {
               fit: BoxFit.fill,
               height: double.infinity,
               width: double.infinity,
-              color: Colors.white,
            ),
             ]
           ),

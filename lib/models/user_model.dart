@@ -3,14 +3,14 @@ class UserModel {
   final String userName;
   final String name;
   final List<String> roles;
-  final String phone;
+  final String? phone;
 
   UserModel({
     required this.id,
     required this.userName,
     required this.name,
     required this.roles,
-    required this.phone,
+    this.phone,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -19,7 +19,7 @@ class UserModel {
       userName: json['userName'] as String,
       name: json['name'] as String,
       roles: List<String>.from(json['roles'] as List),
-      phone: json['phone'] as String? ?? '',
+      phone: json['phone'] as String?,
     );
   }
 
@@ -33,3 +33,4 @@ class UserModel {
     };
   }
 }
+

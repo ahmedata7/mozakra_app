@@ -1,37 +1,41 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mozakra_app/services/user_service.dart';
+import 'package:mozakra_app/services/auth_service.dart';
+import 'package:mozakra_app/ui_screens/login_screen/login_screen.dart';
 
 // Global state holder for user profile image
 class UserProfileState {
-  static final UserProfileState _instance = UserProfileState._internal();
-  
+  static final UserProfileState instance = UserProfileState.internal();
+
   factory UserProfileState() {
-    return _instance;
+    return instance;
   }
-  
-  UserProfileState._internal();
-  
+
+  UserProfileState.internal();
+
   File? _profileImageFile;
-  final List<VoidCallback> _listeners = [];
-  
+  final List<VoidCallback> listeners = [];
+
   File? get profileImageFile => _profileImageFile;
-  
+
   void setProfileImage(File? imageFile) {
     _profileImageFile = imageFile;
-    _notifyListeners();
+    notifyListeners();
   }
-  
+
   void addListener(VoidCallback listener) {
-    _listeners.add(listener);
+    listeners.add(listener);
   }
-  
+
   void removeListener(VoidCallback listener) {
-    _listeners.remove(listener);
+    listeners.remove(listener);
   }
-  
-  void _notifyListeners() {
-    for (var listener in _listeners) {
+
+  void notifyListeners() {
+    for (var listener in listeners) {
       listener();
     }
   }
@@ -41,27 +45,95 @@ class AccountScreen extends StatefulWidget {
   const AccountScreen({Key? key}) : super(key: key);
 
   @override
-  State<AccountScreen> createState() => _AccountScreenState();
+  State<AccountScreen> createState() => AccountScreenState();
 }
 
-class _AccountScreenState extends State<AccountScreen> {
-  late UserProfileState _profileState;
-  
+class AccountScreenState extends State<AccountScreen> {
+  late UserProfileState profileState;
+  String? studentName;
+  String? studentEmail;
+  String? studentPhone;
+  bool isLoading = true;
+
   @override
   void initState() {
     super.initState();
-    _profileState = UserProfileState();
-    _profileState.addListener(_onProfileImageChanged);
+    profileState = UserProfileState();
+    profileState.addListener(onProfileImageChanged);
+    _loadStudentData();
   }
-  
+
   @override
   void dispose() {
-    _profileState.removeListener(_onProfileImageChanged);
+    profileState.removeListener(onProfileImageChanged);
     super.dispose();
   }
-  
-  void _onProfileImageChanged() {
+
+  void onProfileImageChanged() {
     setState(() {});
+  }
+
+  Future<void> _loadStudentData() async {
+    final name = await UserService.getStudentName();
+    final email = await UserService.getStudentEmail();
+    final phone = await UserService.getStudentPhone();
+    if (mounted) {
+      setState(() {
+        studentName = name;
+        studentEmail = email;
+        studentPhone = phone;
+        isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _handleLogout() async {
+    // Show confirmation dialog
+    final shouldLogout = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Logout'),
+          content: const Text('Are you sure you want to logout?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.red,
+              ),
+              child: const Text('Logout'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldLogout == true) {
+      // Clear all user data and tokens
+      final authService = AuthService();
+      await authService.clearToken();
+      await UserService.clearStudentData();
+
+      // Clear remember me preference
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('remember_me');
+
+      // Clear profile image
+      profileState.setProfileImage(null);
+
+      // Navigate to login screen and clear navigation stack
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          LoginScreen.routeName,
+              (route) => false,
+        );
+      }
+    }
   }
 
   @override
@@ -85,9 +157,11 @@ class _AccountScreenState extends State<AccountScreen> {
         child: Column(
           children: [
             const SizedBox(height: 30),
-            _buildProfileHeader(),
+            buildProfileHeader(),
             const SizedBox(height: 40),
-            _buildInfoItems(),
+            buildInfoItems(),
+            const SizedBox(height: 40),
+            buildLogoutButton(),
             const SizedBox(height: 30),
           ],
         ),
@@ -95,7 +169,7 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Widget _buildProfileHeader() {
+  Widget buildProfileHeader() {
     return Column(
       children: [
         Container(
@@ -105,25 +179,21 @@ class _AccountScreenState extends State<AccountScreen> {
             border: Border.all(color: Colors.black, width: 3),
             borderRadius: BorderRadius.circular(60),
           ),
-          child: _profileState.profileImageFile != null
+          child: profileState.profileImageFile != null
               ? ClipRRect(
-                  borderRadius: BorderRadius.circular(57),
-                  child: Image.file(
-                    _profileState.profileImageFile!,
-                    fit: BoxFit.cover,
-                  ),
-                )
+            borderRadius: BorderRadius.circular(57),
+            child: Image.file(
+              profileState.profileImageFile!,
+              fit: BoxFit.cover,
+            ),
+          )
               : const Center(
-                  child: Icon(
-                    Icons.person,
-                    size: 60,
-                    color: Colors.black,
-                  ),
-                ),
+            child: Icon(Icons.person, size: 60, color: Colors.black),
+          ),
         ),
         const SizedBox(height: 16),
         GestureDetector(
-          onTap: _showEditPhotoDialog,
+          onTap: showEditPhotoDialog,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             decoration: BoxDecoration(
@@ -143,8 +213,8 @@ class _AccountScreenState extends State<AccountScreen> {
       ],
     );
   }
-  
-  void _showEditPhotoDialog() {
+
+  void showEditPhotoDialog() {
     showDialog(
       context: context,
       builder: (BuildContext context) {
@@ -164,14 +234,14 @@ class _AccountScreenState extends State<AccountScreen> {
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
-                _pickImageFromCamera();
+                pickImageFromCamera();
               },
               child: const Text('Camera'),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
-                _pickImageFromGallery();
+                pickImageFromGallery();
               },
               child: const Text('Gallery'),
             ),
@@ -180,53 +250,66 @@ class _AccountScreenState extends State<AccountScreen> {
       },
     );
   }
-  
-  Future<void> _pickImageFromCamera() async {
+
+  Future<void> pickImageFromCamera() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.camera);
-    
+
     if (image != null) {
-      _profileState.setProfileImage(File(image.path));
-    }
-  }
-  
-  Future<void> _pickImageFromGallery() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    
-    if (image != null) {
-      _profileState.setProfileImage(File(image.path));
+      profileState.setProfileImage(File(image.path));
     }
   }
 
-  Widget _buildInfoItems() {
+  Future<void> pickImageFromGallery() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+
+    if (image != null) {
+      profileState.setProfileImage(File(image.path));
+    }
+  }
+
+  Widget buildInfoItems() {
+    if (isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         children: [
-          _buildInfoItem(
+          buildInfoItem(
             icon: Icons.person_outline,
             title: 'Name',
-            subtitle: 'Student name',
+            subtitle: studentName ?? 'Not available',
           ),
           const SizedBox(height: 24),
-          _buildInfoItem(
+          buildInfoItem(
             icon: Icons.info_outline,
             title: 'About',
             subtitle: 'Busy',
           ),
           const SizedBox(height: 24),
-          _buildInfoItem(
+          buildInfoItem(
+            icon: Icons.email_outlined,
+            title: 'Email',
+            subtitle: studentEmail ?? 'Not available',
+          ),
+          const SizedBox(height: 24),
+          buildInfoItem(
             icon: Icons.phone_outlined,
             title: 'Phone',
-            subtitle: '+20115207345',
+            subtitle: studentPhone ?? 'Not available',
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoItem({
+  Widget buildInfoItem({
     required IconData icon,
     required String title,
     required String subtitle,
@@ -234,11 +317,7 @@ class _AccountScreenState extends State<AccountScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: 28,
-          color: Colors.black,
-        ),
+        Icon(icon, size: 28, color: Colors.black),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -255,15 +334,47 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
+                style: const TextStyle(fontSize: 14, color: Colors.grey),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget buildLogoutButton() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: _handleLogout,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.red,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            elevation: 2,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              Icon(Icons.logout, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Logout',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

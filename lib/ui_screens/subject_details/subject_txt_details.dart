@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mozakra_app/ui_screens/themes/theme_items.dart';
 
 class SubjectTxtDetails extends StatelessWidget {
   final String title;

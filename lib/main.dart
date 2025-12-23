@@ -4,7 +4,6 @@ import 'package:mozakra_app/ui_screens/home/home_screen.dart';
 import 'package:mozakra_app/ui_screens/home/subjects_tabs/subjects_screen.dart';
 import 'package:mozakra_app/ui_screens/login_screen/login_screen.dart';
 import 'package:mozakra_app/ui_screens/splash_screen.dart';
-
 void main() {
   runApp( MyApp());
 }

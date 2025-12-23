@@ -76,6 +76,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
+  
   @override
   void dispose() {
     _titleController.dispose();
@@ -143,7 +144,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   );
                 },
               ),
-              const AccountIconWidget(size: 40),
+              Row(
+                children: [
+                  const AccountIconWidget(size: 40),
+                ],
+              ),
             ],
           ),
           backgroundColor: Colors.transparent,
@@ -177,3 +182,4 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 }
+

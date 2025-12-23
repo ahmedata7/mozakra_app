@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'dart:ui';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart' as file_picker;
+import 'package:path/path.dart' as path;
 
 void main() {
   runApp(const AiChatApp());
@@ -33,11 +38,32 @@ class AiChatApp extends StatelessWidget {
 
 enum MessageSender { user, ai }
 
+enum FileType { image, pdf }
+
+class FileAttachment {
+  final String fileName;
+  final String filePath;
+  final FileType fileType;
+  final int? fileSize;
+
+  FileAttachment({
+    required this.fileName,
+    required this.filePath,
+    required this.fileType,
+    this.fileSize,
+  });
+}
+
 class ChatMessage {
   final String text;
   final MessageSender sender;
+  final FileAttachment? attachment;
 
-  ChatMessage({required this.text, required this.sender});
+  ChatMessage({
+    required this.text,
+    required this.sender,
+    this.attachment,
+  });
 }
 
 class AiChatScreen extends StatefulWidget {
@@ -66,7 +92,94 @@ class _AiChatScreenState extends State<AiChatScreen>
   ];
 
   bool _isTyping = false;
+  bool _isLoading = false;
+  FileAttachment? _selectedFile;
   late final ScrollController _scrollController;
+  final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 30),
+    receiveTimeout: const Duration(seconds: 30),
+    sendTimeout: const Duration(seconds: 30),
+  ));
+
+  // API service method to call chat endpoint
+  Future<String> _callChatApi(String userMessage, FileAttachment? attachment) async {
+    try {
+      const String apiUrl = 'https://mozakra-production.up.railway.app/api/chat';
+      
+      Map<String, dynamic> data = {'message': userMessage};
+      Options options = Options(
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      );
+
+      if (attachment != null) {
+        // Use multipart/form-data for file uploads
+        final file = File(attachment.filePath);
+        final fileName = attachment.fileName;
+        final fileBytes = await file.readAsBytes();
+        
+        final formData = FormData.fromMap({
+          'message': userMessage,
+          'file': MultipartFile.fromBytes(
+            fileBytes,
+            filename: fileName,
+          ),
+        });
+        
+        options = Options(
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        );
+        
+        final response = await _dio.post(apiUrl, data: formData, options: options);
+        
+        if (response.statusCode == 200) {
+          final responseData = response.data;
+          if (responseData is Map<String, dynamic> && responseData.containsKey('reply')) {
+            return responseData['reply'].toString();
+          } else if (responseData is String) {
+            return responseData;
+          } else {
+            return 'I received your message, but I\'m having trouble processing the response format.';
+          }
+        } else {
+          return 'Sorry, I encountered an issue with the server. Please try again.';
+        }
+      } else {
+        // Regular JSON request for text-only messages
+        final response = await _dio.post(apiUrl, data: data, options: options);
+        
+        if (response.statusCode == 200) {
+          final responseData = response.data;
+          if (responseData is Map<String, dynamic> && responseData.containsKey('reply')) {
+            return responseData['reply'].toString();
+          } else if (responseData is String) {
+            return responseData;
+          } else {
+            return 'I received your message, but I\'m having trouble processing the response format.';
+          }
+        } else {
+          return 'Sorry, I encountered an issue with the server. Please try again.';
+        }
+      }
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.sendTimeout) {
+        return 'Sorry, request timed out. Please check your connection and try again.';
+      } else if (e.type == DioExceptionType.connectionError) {
+        return 'Sorry, I can\'t connect to the server. Please check your internet connection.';
+      } else if (e.type == DioExceptionType.badResponse) {
+        return 'Sorry, server returned an error. Please try again later.';
+      } else {
+        return 'Sorry, an unexpected error occurred. Please try again.';
+      }
+    } catch (e) {
+      return 'Sorry, something went wrong. Please try again.';
+    }
+  }
 
   @override
   void initState() {
@@ -87,33 +200,179 @@ class _AiChatScreenState extends State<AiChatScreen>
     );
   }
 
+  Future<void> _pickImage() async {
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 1080,
+        imageQuality: 85,
+      );
+
+      if (image != null) {
+        final fileSize = await image.length();
+        final fileName = path.basename(image.path);
+        
+        setState(() {
+          _selectedFile = FileAttachment(
+            fileName: fileName,
+            filePath: image.path,
+            fileType: FileType.image,
+            fileSize: fileSize,
+          );
+        });
+      }
+    } catch (e) {
+      _showErrorSnackBar('Failed to pick image');
+    }
+  }
+
+  Future<void> _pickPDF() async {
+    try {
+      file_picker.FilePickerResult? result = await file_picker.FilePicker.platform.pickFiles(
+        type: file_picker.FileType.custom,
+        allowedExtensions: ['pdf'],
+        allowMultiple: false,
+      );
+
+      if (result != null && result.files.single.path != null) {
+        final file = result.files.single;
+        final fileSize = File(file.path!).lengthSync();
+        
+        setState(() {
+          _selectedFile = FileAttachment(
+            fileName: file.name,
+            filePath: file.path!,
+            fileType: FileType.pdf,
+            fileSize: fileSize,
+          );
+        });
+      }
+    } catch (e) {
+      _showErrorSnackBar('Failed to pick PDF file');
+    }
+  }
+
+  void _clearSelectedFile() {
+    setState(() {
+      _selectedFile = null;
+    });
+  }
+
+  void _showFilePickerOptions() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFF1F2937),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 20),
+                const Text(
+                  'Choose File Type',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ListTile(
+                  leading: const Icon(Icons.photo_library, color: Color(0xFF4FC3F7)),
+                  title: const Text(
+                    'Image',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _pickImage();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.picture_as_pdf, color: Color(0xFF4FC3F7)),
+                  title: const Text(
+                    'PDF Document',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _pickPDF();
+                  },
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _handleSend(String text) async {
-    if (text.trim().isEmpty) return;
+    if ((text.trim().isEmpty && _selectedFile == null) || _isLoading) return;
 
     HapticFeedback.lightImpact();
 
     setState(() {
-      _messages.add(ChatMessage(text: text.trim(), sender: MessageSender.user));
+      _messages.add(ChatMessage(
+        text: text.trim(),
+        sender: MessageSender.user,
+        attachment: _selectedFile,
+      ));
       _isTyping = true;
+      _isLoading = true;
+      _selectedFile = null; // Clear selected file after adding to message
     });
 
     _scrollToBottom();
 
-    // Simulated AI typing delay
-    await Future.delayed(const Duration(milliseconds: 900));
+    try {
+      // Call real API with file if present
+      final aiResponse = await _callChatApi(text.trim(), _messages.last.attachment);
 
-    setState(() {
-      _messages.add(
-        ChatMessage(
-          text:
-          "This is a mock response. In a real app, this would come from your AI backend.",
-          sender: MessageSender.ai,
-        ),
-      );
-      _isTyping = false;
-    });
+      setState(() {
+        _messages.add(
+          ChatMessage(
+            text: aiResponse,
+            sender: MessageSender.ai,
+          ),
+        );
+        _isTyping = false;
+        _isLoading = false;
+      });
 
-    _scrollToBottom();
+      _scrollToBottom();
+    } catch (e) {
+      setState(() {
+        _messages.add(
+          ChatMessage(
+            text: 'Sorry, something went wrong. Please try again.',
+            sender: MessageSender.ai,
+          ),
+        );
+        _isTyping = false;
+        _isLoading = false;
+      });
+
+      _scrollToBottom();
+    }
   }
 
   @override
@@ -233,6 +492,7 @@ class _AiChatScreenState extends State<AiChatScreen>
                         child: ChatBubble(
                           text: message.text,
                           isUser: isUser,
+                          attachment: message.attachment,
                         ),
                       );
                     },
@@ -242,6 +502,10 @@ class _AiChatScreenState extends State<AiChatScreen>
               const SizedBox(height: 4),
               ChatInputBar(
                 onSend: _handleSend,
+                isLoading: _isLoading,
+                selectedFile: _selectedFile,
+                onFileAttach: _showFilePickerOptions,
+                onClearFile: _clearSelectedFile,
               ),
             ],
           ),
@@ -255,11 +519,13 @@ class _AiChatScreenState extends State<AiChatScreen>
 class ChatBubble extends StatelessWidget {
   final String text;
   final bool isUser;
+  final FileAttachment? attachment;
 
   const ChatBubble({
     super.key,
     required this.text,
     required this.isUser,
+    this.attachment,
   });
 
   @override
@@ -268,6 +534,90 @@ class ChatBubble extends StatelessWidget {
 
     final bubbleAlignment =
     isUser ? Alignment.centerRight : Alignment.centerLeft;
+    final textColor = isUser ? Colors.black : Colors.white;
+
+    String _formatFileSize(int? bytes) {
+      if (bytes == null) return 'Unknown size';
+      
+      if (bytes < 1024) return '$bytes B';
+      if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+
+    Widget _buildFilePreview(FileAttachment attachment) {
+      if (attachment.fileType == FileType.image) {
+        return Container(
+          width: 200,
+          height: 150,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: Colors.black12,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.file(
+              File(attachment.filePath),
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  color: Colors.red.withOpacity(0.1),
+                  child: const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.error, color: Colors.red),
+                        SizedBox(height: 4),
+                        Text('Image Error', style: TextStyle(color: Colors.red)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      } else if (attachment.fileType == FileType.pdf) {
+        return Container(
+          width: 200,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: Colors.black12,
+            border: Border.all(color: Colors.white24.withOpacity(0.2)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.picture_as_pdf, 
+                  size: 48, 
+                  color: const Color(0xFF4FC3F7)),
+              const SizedBox(height: 8),
+              Text(
+                attachment.fileName,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _formatFileSize(attachment.fileSize),
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.7),
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+
     final bubbleColor = isUser
         ? const LinearGradient(
       colors: [primaryBlue, Color(0xFF81D4FA)],
@@ -280,8 +630,6 @@ class ChatBubble extends StatelessWidget {
       end: Alignment.bottomRight,
     );
 
-    final textColor = isUser ? Colors.black : Colors.white;
-
     return Align(
       alignment: bubbleAlignment,
       child: Padding(
@@ -292,50 +640,50 @@ class ChatBubble extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(22),
-            child: Stack(
-              children: [
-                // Glass background for AI, solid gradient for user
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: bubbleColor,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: isUser
-                          ? Colors.transparent
-                          : Colors.white24.withOpacity(0.22),
-                      width: 0.8,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: isUser
-                            ? primaryBlue.withOpacity(0.35)
-                            : Colors.black.withOpacity(0.35),
-                        blurRadius: 18,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Text(
-                    text,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 14.5,
-                      height: 1.4,
-                    ),
-                  ),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: bubbleColor,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: isUser
+                      ? Colors.transparent
+                      : Colors.white24.withOpacity(0.22),
+                  width: 0.8,
                 ),
-                if (!isUser)
-                  BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
-                      color: Colors.transparent,
-                    ),
+                boxShadow: [
+                  BoxShadow(
+                    color: isUser
+                        ? primaryBlue.withOpacity(0.35)
+                        : Colors.black.withOpacity(0.35),
+                    blurRadius: 18,
+                    offset: const Offset(0, 10),
                   ),
-              ],
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (attachment != null) ...[
+                    _buildFilePreview(attachment!),
+                    const SizedBox(height: 8),
+                  ],
+                  if (text.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Text(
+                        text,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 14.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -496,8 +844,19 @@ class _TypingIndicatorState extends State<TypingIndicator>
 /// Floating input bar with focus animation and send button animation
 class ChatInputBar extends StatefulWidget {
   final ValueChanged<String> onSend;
+  final bool isLoading;
+  final FileAttachment? selectedFile;
+  final VoidCallback? onFileAttach;
+  final VoidCallback? onClearFile;
 
-  const ChatInputBar({super.key, required this.onSend});
+  const ChatInputBar({
+    super.key, 
+    required this.onSend, 
+    this.isLoading = false,
+    this.selectedFile,
+    this.onFileAttach,
+    this.onClearFile,
+  });
 
   @override
   State<ChatInputBar> createState() => _ChatInputBarState();
@@ -558,7 +917,7 @@ class _ChatInputBarState extends State<ChatInputBar>
 
   Future<void> _onSendPressed() async {
     final text = _controller.text;
-    if (text.trim().isEmpty) return;
+    if (text.trim().isEmpty || widget.isLoading) return;
 
     await _sendController.forward();
     await _sendController.reverse();
@@ -620,6 +979,60 @@ class _ChatInputBarState extends State<ChatInputBar>
             child: Row(
               children: [
                 const SizedBox(width: 14),
+                // File attachment button
+                if (widget.onFileAttach != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        splashColor: primaryBlue.withOpacity(0.3),
+                        highlightColor: primaryBlue.withOpacity(0.15),
+                        onTap: widget.onClearFile != null && widget.selectedFile != null 
+                            ? widget.onClearFile 
+                            : widget.onFileAttach,
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: widget.selectedFile != null
+                                ? LinearGradient(
+                                    colors: [primaryBlue, Color(0xFF81D4FA)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  )
+                                : LinearGradient(
+                                    colors: [const Color(0x44FFFFFF), const Color(0x11FFFFFF)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                            boxShadow: widget.selectedFile != null
+                                ? [
+                                    BoxShadow(
+                                      color: primaryBlue.withOpacity(0.45),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ]
+                                : [],
+                          ),
+                          child: widget.selectedFile != null
+                              ? Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: Colors.white,
+                                )
+                              : Icon(
+                                  Icons.attach_file_rounded,
+                                  size: 18,
+                                  color: Colors.white54,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
                 const Icon(
                   Icons.message_outlined,
                   size: 18,
@@ -655,7 +1068,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                       borderRadius: BorderRadius.circular(999),
                       splashColor: primaryBlue.withOpacity(0.3),
                       highlightColor: primaryBlue.withOpacity(0.15),
-                      onTap: _hasText ? _onSendPressed : null,
+                      onTap: (_hasText && !widget.isLoading) ? _onSendPressed : null,
                       child: ScaleTransition(
                         scale: _sendScale,
                         child: AnimatedContainer(
@@ -666,7 +1079,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: LinearGradient(
-                              colors: _hasText
+                              colors: (_hasText && !widget.isLoading)
                                   ? const [
                                 primaryBlue,
                                 Color(0xFF81D4FA),
@@ -678,7 +1091,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
-                            boxShadow: _hasText
+                            boxShadow: (_hasText && !widget.isLoading)
                                 ? [
                               BoxShadow(
                                 color:
@@ -689,12 +1102,21 @@ class _ChatInputBarState extends State<ChatInputBar>
                             ]
                                 : [],
                           ),
-                          child: Icon(
-                            Icons.send_rounded,
-                            size: 18,
-                            color:
-                            _hasText ? Colors.black87 : Colors.white54,
-                          ),
+                          child: widget.isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white54),
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.send_rounded,
+                                  size: 18,
+                                  color:
+                                  _hasText ? Colors.black87 : Colors.white54,
+                                ),
                         ),
                       ),
                     ),

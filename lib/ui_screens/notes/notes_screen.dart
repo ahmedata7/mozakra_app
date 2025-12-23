@@ -4,6 +4,7 @@ import 'data/notes_local_storage.dart';
 import 'models/note_item.dart';
 import 'widgets/note_editor_sheet.dart';
 import 'widgets/note_list_tile.dart';
+import '../../services/user_service.dart';
 
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
@@ -18,11 +19,14 @@ class _NotesScreenState extends State<NotesScreen> {
   final NotesLocalStorage _storage = NotesLocalStorage();
   List<NoteItem> _notes = const [];
   bool _isLoading = true;
+  String _currentUserId = '';
+  String _currentUserName = 'You';
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadUserInfo();
   }
 
   Future<void> _load() async {
@@ -32,6 +36,20 @@ class _NotesScreenState extends State<NotesScreen> {
       _notes = loaded;
       _isLoading = false;
     });
+  }
+
+  Future<void> _loadUserInfo() async {
+    try {
+      final user = await UserService.getCurrentUser();
+      if (mounted && user != null) {
+        setState(() {
+          _currentUserId = user.id;
+          _currentUserName = user.name;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading user info: $e');
+    }
   }
 
   Future<void> _persist() async {
@@ -83,6 +101,7 @@ class _NotesScreenState extends State<NotesScreen> {
     await _persist();
   }
 
+  
   Future<String?> _openEditor({String? initialText}) async {
     return await showModalBottomSheet<String?>(
       context: context,

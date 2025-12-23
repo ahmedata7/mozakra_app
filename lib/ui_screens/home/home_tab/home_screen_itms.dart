@@ -104,8 +104,6 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(15),
               child: InkWell(
-                splashColor: Colors.white.withOpacity(0.1),
-                highlightColor: Colors.white.withOpacity(0.1),
                 onTap: () {
                   Navigator.pushNamed(
                     context,
@@ -118,11 +116,10 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
                   decoration: const BoxDecoration(
                     image: DecorationImage(
                       image: AssetImage('assets/images/Ask_ai_img.png'),
-                      fit: BoxFit.cover,
+                      fit: BoxFit.fill,
                     ),
                   ),
                   foregroundDecoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.17),
                 ),
 
 

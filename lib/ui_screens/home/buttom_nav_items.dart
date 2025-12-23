@@ -6,4 +6,11 @@ class BottomNavItem extends BottomNavigationBarItem{
       label: title,
   backgroundColor: Colors.white
   );
+
+  BottomNavItem.icon(String title, IconData iconData)
+      : super(
+          icon: Icon(iconData),
+          label: title,
+          backgroundColor: Colors.white,
+        );
 }

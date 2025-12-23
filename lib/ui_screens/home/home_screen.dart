@@ -5,26 +5,46 @@ import 'package:mozakra_app/ui_screens/account_icon_botton/account_icon_widget.d
 import 'package:mozakra_app/ui_screens/home/buttom_nav_items.dart';
 import 'package:mozakra_app/ui_screens/home/home_tab/home_screen_itms.dart';
 import 'package:mozakra_app/ui_screens/home/subjects_tabs/subjects_screen.dart';
+import 'package:mozakra_app/ui_screens/video_courses_tab/video_courses_screen.dart';
+import 'package:mozakra_app/ui_screens/notes/notes_screen.dart';
+import 'package:mozakra_app/services/subjects_data_service.dart';
 
 class HomeScreen extends StatefulWidget {
   static const String routeName = "home-screen";
+
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
-  int selectedIndex = 0;
-  late final List<Widget> tabs;
-  late final AnimationController _titleController;
-  late final Animation<double> _titleProgress;
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+  final SubjectsDataService _subjectsDataService = SubjectsDataService();
+  int _selectedIndex = 0;
+  bool _isNavigatingToSubjects = false;
+  late List<Widget> tabs;
+  late AnimationController _titleController;
+  late Animation<double> _titleProgress;
+
   static const String _titleText = 'Mozakra App';
+  static const Color _homeGradientStartColor = Color(0xFF666BE0);
+  static const Color _homeGradientEndColor = Color(0xFFD5CECE);
 
   @override
   void initState() {
     super.initState();
-    tabs = [HomeScreenItms(), SubjectsScreen()];
+    
+    // Initialize tabs (but don't load data yet)
+    tabs = [
+      HomeScreenItms(),
+      SubjectsScreen(),
+      VideoCoursesScreen(),
+      NotesScreen(),
+    ];
+    
+    // Preload subjects data in background
+    _preloadSubjectsData();
+    
     _titleController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
@@ -46,10 +66,46 @@ class _HomeScreenState extends State<HomeScreen>
     _titleController.forward();
   }
 
+  Future<void> _preloadSubjectsData() async {
+    // Preload data silently in background
+    try {
+      await _subjectsDataService.preloadData();
+    } catch (e) {
+      // Silent preload - don't show errors to user
+      debugPrint('Preload failed: $e');
+    }
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
     super.dispose();
+  }
+
+  Future<void> _onItemTapped(int index) async {
+    if (index == 1) { // Subjects tab
+      // Show loading during navigation to Subjects
+      setState(() {
+        _isNavigatingToSubjects = true;
+      });
+      
+      // Ensure data is loaded
+      try {
+        await _subjectsDataService.loadCourses();
+      } catch (e) {
+        // Navigation will continue, SubjectsScreen will handle the error
+      }
+      
+      // Navigate after ensuring data is available
+      setState(() {
+        _selectedIndex = index;
+        _isNavigatingToSubjects = false;
+      });
+    } else {
+      setState(() {
+        _selectedIndex = index;
+      });
+    }
   }
 
   @override
@@ -59,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen>
         gradient: LinearGradient(
           begin: Alignment.center,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF666BE0), Color(0xFFD5CECE)],
+          colors: [_homeGradientStartColor, _homeGradientEndColor],
         ),
       ),
       child: Scaffold(
@@ -93,22 +149,26 @@ class _HomeScreenState extends State<HomeScreen>
           backgroundColor: Colors.transparent,
         ),
         backgroundColor: Colors.transparent,
-        body: tabs[selectedIndex],
+        body: _isNavigatingToSubjects
+          ? const Center(child: CircularProgressIndicator())
+          : tabs[_selectedIndex],
 
         bottomNavigationBar: Padding(
           padding: const EdgeInsets.all(8.0),
           child: ClipRRect(
             borderRadius: BorderRadiusGeometry.circular(30),
             child: BottomNavigationBar(
-              onTap: (index) {
-                setState(() {
-                  selectedIndex = index;
-                });
-              },
-              currentIndex: selectedIndex,
+              onTap: _onItemTapped,
+              currentIndex: _selectedIndex,
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: Colors.white,
+              selectedItemColor: _homeGradientStartColor,
+              unselectedItemColor: _homeGradientStartColor.withAlpha(150),
               items: [
                 BottomNavItem('Home', 'assets/images/home_ic.png'),
                 BottomNavItem('Subjects', 'assets/images/subjects_ic.png'),
+                BottomNavItem.icon('Content', Icons.video_library_outlined),
+                BottomNavItem.icon('Notes', Icons.note_alt_outlined),
               ],
             ),
           ),

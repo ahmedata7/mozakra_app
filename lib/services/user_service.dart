@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/user_model.dart';
 
 class UserService {
   static const String _studentNameKey = 'student_name';
@@ -65,5 +66,30 @@ class UserService {
     return prefs.containsKey(_studentNameKey) ||
         prefs.containsKey(_studentEmailKey) ||
         prefs.containsKey(_studentPhoneKey);
+  }
+
+  /// Get current user as UserModel (for sharing functionality)
+  static Future<UserModel?> getCurrentUser() async {
+    try {
+      final name = await getStudentName();
+      final email = await getStudentEmail();
+      final phone = await getStudentPhone();
+      
+      if (name == null || email == null) {
+        return null;
+      }
+      
+      // Create a mock UserModel for current user
+      // In production, this would come from actual authentication
+      return UserModel(
+        id: 'current_user', // Mock ID for demo
+        userName: email,
+        name: name,
+        roles: ['user'],
+        phone: phone,
+      );
+    } catch (e) {
+      return null;
+    }
   }
 }

@@ -124,109 +124,112 @@ class LoginScreenState extends State<LoginScreen> {
     }
 
     return Scaffold(
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 70.0, bottom: 30),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [Image.asset("assets/images/mozakra_img.png")],
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 70.0, bottom: 30),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [Image.asset("assets/images/mozakra_img.png")],
+              ),
             ),
-          ),
-          Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: 8.0,
-                  left: 20.0,
-                  bottom: 4.0,
-                  right: 20.0,
-                ),
-                child: TextField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.black54, width: 2.0),
+            Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: 8.0,
+                    left: 20.0,
+                    bottom: 4.0,
+                    right: 20.0,
+                  ),
+                  child: TextField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.black54, width: 2.0),
+                      ),
+                      hintText: 'Username',
+                      hintStyle: TextStyle(color: Colors.black45),
+                      prefixIcon: Icon(Icons.person_outline),
                     ),
-                    hintText: 'Username',
-                    hintStyle: TextStyle(color: Colors.black45),
-                    prefixIcon: Icon(Icons.person_outline),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: 8.0,
-                  left: 20.0,
-                  bottom: 2.0,
-                  right: 20.0,
-                ),
-                child: TextField(
-                  controller: passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.black54, width: 2.0),
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: 8.0,
+                    left: 20.0,
+                    bottom: 2.0,
+                    right: 20.0,
+                  ),
+                  child: TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.black54, width: 2.0),
+                      ),
+                      hintText: 'Password',
+                      prefixIcon: Icon(Icons.password_outlined),
                     ),
-                    hintText: 'Password',
-                    prefixIcon: Icon(Icons.password_outlined),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: rememberMe,
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() => rememberMe = value);
-                      },
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: rememberMe,
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => rememberMe = value);
+                        },
+                      ),
+                      const Text(
+                        'Remember me',
+                        style: TextStyle(fontSize: 14, color: Colors.black87),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: isLoggingIn ? null : _onLogin,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor:  Colors.blue.withOpacity(0.5),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 100,
                     ),
-                    const Text(
-                      'Remember me',
-                      style: TextStyle(fontSize: 14, color: Colors.black87),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(30),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                onPressed: isLoggingIn ? null : _onLogin,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:  Colors.blue.withOpacity(0.5),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 10,
-                    horizontal: 100,
+                    disabledBackgroundColor: const Color(0xFF0288D1).withOpacity(0.6),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  disabledBackgroundColor: const Color(0xFF0288D1).withOpacity(0.6),
-                ),
-                child: isLoggingIn
-                    ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                )
-                    : const Text(
-                  "login",
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                  child: isLoggingIn
+                      ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                      : const Text(
+                    "login",
+                    style: TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                const SizedBox(height: 20), // Add bottom padding
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

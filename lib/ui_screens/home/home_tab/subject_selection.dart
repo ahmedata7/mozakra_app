@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mozakra_app/ui_screens/home/bottom_items.dart';
 import 'package:mozakra_app/models/course_model.dart';
-import 'package:mozakra_app/services/course_service.dart';
+import 'package:mozakra_app/services/subjects_data_service.dart';
 import 'package:mozakra_app/ui_screens/show_pdf_screen/show_pdf_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -15,11 +15,12 @@ class SubjectsSection extends StatefulWidget {
 
 class _SubjectsSectionState extends State<SubjectsSection> {
   static const String _recentSubjectsKey = 'recent_subjects';
-  final CourseService _courseService = CourseService();
+  final SubjectsDataService _dataService = SubjectsDataService();
 
   List<CourseModel> _allCourses = [];
   List<CourseModel> displayedSubjects = [];
-  bool _isLoading = true;
+  bool _isLoading = false;
+  List<String> _recentSubjects = [];
 
   CourseModel? _findCourseByIdOrName(List<CourseModel> courses, String value) {
     for (final c in courses) {
@@ -34,7 +35,26 @@ class _SubjectsSectionState extends State<SubjectsSection> {
   @override
   void initState() {
     super.initState();
+    _dataService.addListener(_onDataServiceChanged);
     _loadRecentSubjects();
+  }
+
+  @override
+  void dispose() {
+    _dataService.removeListener(_onDataServiceChanged);
+    super.dispose();
+  }
+
+  void _onDataServiceChanged() {
+    if (mounted) {
+      setState(() {
+        _isLoading = _dataService.isLoading;
+        if (_dataService.cachedCourses != null) {
+          _allCourses = _dataService.cachedCourses!;
+          _updateDisplayedSubjects();
+        }
+      });
+    }
   }
 
   Future<void> _loadRecentSubjects() async {
@@ -42,57 +62,53 @@ class _SubjectsSectionState extends State<SubjectsSection> {
       _isLoading = true;
     });
 
-    List<CourseModel> courses = [];
-    try {
-      courses = await _courseService.getAllCourses();
-    } catch (e) {
-      courses = [];
-    }
-
+    // Load recent subjects from SharedPreferences
     final prefs = await SharedPreferences.getInstance();
     final recentJson = prefs.getString(_recentSubjectsKey);
 
-    List<String> recentSubjects = [];
     if (recentJson != null) {
       try {
-        recentSubjects = List<String>.from(json.decode(recentJson));
+        _recentSubjects = List<String>.from(json.decode(recentJson));
       } catch (e) {
         debugPrint('Error loading recent subjects: $e');
+        _recentSubjects = [];
       }
     }
 
-    // Migration: older app versions may have stored courseName instead of courseId.
-    // Resolve entries to real course IDs and persist back.
-    final resolvedIds = <String>[];
-    for (final entry in recentSubjects) {
-      final course = _findCourseByIdOrName(courses, entry);
-      if (course != null) {
-        resolvedIds.add(course.id);
+    try {
+      // Load courses using centralized service
+      final courses = await _dataService.loadCourses();
+      
+      if (mounted) {
+        setState(() {
+          _allCourses = courses;
+          _isLoading = false;
+        });
+        _updateDisplayedSubjects();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
-    recentSubjects = resolvedIds;
-    await prefs.setString(_recentSubjectsKey, json.encode(recentSubjects));
+  }
 
-    final List<CourseModel> recentCourses = recentSubjects
-        .map((id) => courses.where((c) => c.id == id).toList())
-        .expand((x) => x)
+  void _updateDisplayedSubjects() {
+    // Use cached recent subjects data
+    final recentCourses = _allCourses
+        .where((c) => _recentSubjects.contains(c.id))
+        .toList();
+    
+    final fallbackCourses = _allCourses
+        .where((c) => !_recentSubjects.contains(c.id))
         .toList();
 
-    final List<CourseModel> fallbackCourses = courses
-        .where((c) => !recentSubjects.contains(c.id))
-        .toList();
-
-    final subjectsToShow = <CourseModel>[
+    displayedSubjects = <CourseModel>[
       ...recentCourses,
       ...fallbackCourses,
     ].take(4).toList();
-
-    if (!mounted) return;
-    setState(() {
-      _allCourses = courses;
-      displayedSubjects = subjectsToShow;
-      _isLoading = false;
-    });
   }
 
   Future<void> _onSubjectTap(CourseModel course) async {
@@ -152,7 +168,7 @@ class _SubjectsSectionState extends State<SubjectsSection> {
   Widget build(BuildContext context) {
     // Gradient colors matching AI screen subject cards
     final gradients = [
-      [const Color(0xFF495ECA), const Color(0xFF8A4BD3)],
+      [const Color(0xFF8A4BD3), const Color(0xFF495ECA)],
       [const Color(0xFF66BB6A), const Color(0xFF26C6DA)],
       [const Color(0xFFF48FB1), const Color(0xFF9575CD)],
       [const Color(0xFFFFE082), const Color(0xFFFFB74D)],

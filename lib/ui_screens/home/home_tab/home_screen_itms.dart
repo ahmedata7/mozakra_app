@@ -2,8 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:mozakra_app/ui_screens/home/ai_tabs/ai_screen.dart';
-import 'package:mozakra_app/ui_screens/home/home_tab/asked_question.dart';
+import 'package:mozakra_app/ui_screens/home/home_tab/ask_ai.dart';
+import 'package:mozakra_app/ui_screens/home/home_tab/cs_department_regulation_screen.dart';
 import 'package:mozakra_app/ui_screens/home/home_tab/subject_selection.dart';
+import 'package:mozakra_app/ui_screens/home/home_tab/tracks_cs.dart';
 import 'package:mozakra_app/services/user_service.dart';
 
 class HomeScreenItms extends StatefulWidget {
@@ -14,31 +16,11 @@ class HomeScreenItms extends StatefulWidget {
 }
 
 class _HomeScreenItmsState extends State<HomeScreenItms> {
-  /// All available questions (could later come from API / repository)
-  static const List<String> allQuestions = [
-    'What is the capital of France?',
-    'Solve: 2x + 5 = 15',
-    'What is the chemical formula for water?',
-    'Who wrote "Romeo and Juliet"?',
-    'What is the square root of 64?',
-    'What is the largest planet in our solar system?',
-    'What is the formula for the area of a circle?',
-    'Who discovered gravity?',
-    'What is the speed of light?',
-    'What is the capital of Japan?',
-  ];
-
-  /// Selected random questions (immutable after initialization)
-  late final List<String> randomQuestions;
   String? studentName;
 
   @override
   void initState() {
     super.initState();
-    randomQuestions = generateRandomQuestions(
-      allQuestions: allQuestions,
-      maxCount: 3,
-    );
     _loadStudentName();
   }
 
@@ -50,30 +32,6 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
       });
     }
   }
-
-  /// Safely generate up to [maxCount] unique random questions.
-  List<String> generateRandomQuestions({
-    required List<String> allQuestions,
-    int maxCount = 3,
-  }) {
-    if (allQuestions.isEmpty) return const [];
-
-    final int count = maxCount.clamp(1, allQuestions.length);
-    final random = Random();
-    final selected = <String>{};
-
-    while (selected.length < count) {
-      selected.add(allQuestions[random.nextInt(allQuestions.length)]);
-    }
-
-    return selected.toList();
-  }
-
-  void onQuestionTap(String question) {
-    // TODO: Replace this with real navigation / AI call
-    debugPrint('Question tapped: $question');
-  }
-
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -94,11 +52,6 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
               ),
             ),
           ),
-
-          // Subjects title
-
-
-          // "Ask AI" gradient card
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: ClipRRect(
@@ -110,20 +63,7 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
                     AiChatApp.routeName,
                   );
                 },
-                child: Container(
-                  height: 150,
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    image: DecorationImage(
-                      image: AssetImage('assets/images/Ask_ai_img.png'),
-                      fit: BoxFit.fill,
-                    ),
-                  ),
-                  foregroundDecoration: BoxDecoration(
-                ),
-
-
-                ),
+                child: AskAIWidget(),
               ),
             ),
           ),
@@ -142,20 +82,19 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
               ),
             ),
           ),
-          const SizedBox(height: 12.0),
+          const SizedBox(height: 20.0),
 
           // Subjects grid/rows (shows recently opened subjects)
           const SubjectsSection(),
 
           SizedBox(height: 12.0,),
 
-          // Questions title
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Frequently asked questions:',
+                'Brief about CS community:',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w500,
@@ -166,11 +105,117 @@ class _HomeScreenItmsState extends State<HomeScreenItms> {
             ),
           ),
 
-          // Expanded FAQ list
-          Expanded(
-            child: FrequentlyAskedQuestionsSection(
-              questions: randomQuestions,
-              onQuestionTap: onQuestionTap,
+          const SizedBox(height: 12.0),
+
+          // CS Community buttons
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            child: Column(
+              children: [
+                // CS Department Regulations button
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const CsDepartmentRegulationScreen(),
+                        ),
+                      );
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        alignment: Alignment.center,
+                        height: 70,
+                        width: double.infinity,
+                        color: Colors.white54,
+                        child: Row(
+                          children: [
+                            const SizedBox(width: 16),
+                            const Icon(
+                              Icons.policy_outlined,
+                              color: Colors.black87,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'CS Department Regulations',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  color: Colors.black,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: Colors.black54,
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // CS Tracks button
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const TracksCsScreen(),
+                        ),
+                      );
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        alignment: Alignment.center,
+                        height: 70,
+                        width: double.infinity,
+                        color: Colors.white54,
+                        child: Row(
+                          children: [
+                            const SizedBox(width: 16),
+                            const Icon(
+                              Icons.alt_route_outlined,
+                              color: Colors.black87,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'CS Tracks',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  color: Colors.black,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: Colors.black54,
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mozakra_app/ui_screens/content_screen/content_show_screen.dart';
+import 'package:mozakra_app/models/subject_model.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class VideoCoursesScreen extends StatelessWidget {
   const VideoCoursesScreen({super.key});
@@ -21,7 +23,26 @@ class VideoCoursesScreen extends StatelessWidget {
   ];
 
   String _playlistUrlForSubject(String subjectName) {
+    final subjectIndex = allSubjects.indexOf(subjectName);
+    if (subjectIndex != -1 && subjectIndex < SubjectsData.allSubjects.length) {
+      return SubjectsData.allSubjects[subjectIndex].playlistUrl;
+    }
     return 'https://www.youtube.com/playlist?list=PLACEHOLDER_${Uri.encodeComponent(subjectName)}';
+  }
+
+  Future<void> _launchPlaylist(String playlistUrl) async {
+    final Uri url = Uri.parse(playlistUrl);
+    
+    try {
+      if (!await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
+      )) {
+        throw Exception('Could not launch $url');
+      }
+    } catch (e) {
+      debugPrint('Error launching playlist: $e');
+    }
   }
 
   @override
@@ -44,18 +65,8 @@ class VideoCoursesScreen extends StatelessWidget {
                 ),
                 child: InkWell(
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ContentShowScreen(
-                          pdfTitle: subject,
-                          pdfNumber: '',
-                          contentType: ContentType.video,
-                          subjectName: subject,
-                          playlistUrl: playlistUrl,
-                        ),
-                      ),
-                    );
+                    final playlistUrl = _playlistUrlForSubject(subject);
+                    _launchPlaylist(playlistUrl);
                   },
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),

@@ -35,12 +35,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.initState();
     
     // Initialize tabs (but don't load data yet)
-    tabs = [
-      HomeScreenItms(),
-      SubjectsScreen(),
-      VideoCoursesScreen(),
-      NotesScreen(),
-    ];
+    _updateTabs();
     
     // Preload subjects data in background
     _preloadSubjectsData();
@@ -64,6 +59,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
 
     _titleController.forward();
+  }
+
+  void _updateTabs() {
+    tabs = [
+      HomeScreenItms(),
+      SubjectsScreen(),
+      VideoCoursesScreen(),
+      const NotesScreen(),
+    ];
   }
 
   Future<void> _preloadSubjectsData() async {
@@ -120,6 +124,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
       ),
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

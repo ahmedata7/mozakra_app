@@ -3,22 +3,26 @@ import 'package:flutter/material.dart';
 class NoteEditorSheet extends StatefulWidget {
   final String? initialText;
 
-  const NoteEditorSheet({
-    super.key,
-    this.initialText,
-  });
+  const NoteEditorSheet({super.key, this.initialText});
 
   @override
   State<NoteEditorSheet> createState() => _NoteEditorSheetState();
 }
 
 class _NoteEditorSheetState extends State<NoteEditorSheet> {
-  late final TextEditingController _controller;
+  late TextEditingController _controller;
+  bool _isEmpty = true;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialText ?? '');
+    _isEmpty = (widget.initialText ?? '').trim().isEmpty;
+    _controller.addListener(() {
+      setState(() {
+        _isEmpty = _controller.text.trim().isEmpty;
+      });
+    });
   }
 
   @override
@@ -29,57 +33,46 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final viewInsets = MediaQuery.viewInsetsOf(context);
-
     return Padding(
       padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
         left: 16,
         right: 16,
         top: 16,
-        bottom: 16 + viewInsets.bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 4,
-            width: 44,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(20),
-            ),
+          Row(
+            children: [
+              const Text(
+                'Edit Note',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: _isEmpty ? null : () => Navigator.pop(context, _controller.text),
+                child: const Text('Save'),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(
             controller: _controller,
             autofocus: true,
-            maxLines: 6,
+            maxLines: null,
             minLines: 3,
-            textInputAction: TextInputAction.newline,
-            decoration: InputDecoration(
-              hintText: 'Write your note...',
-              filled: true,
-              fillColor: Colors.grey.withValues(alpha: 0.08),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.all(14),
+            decoration: const InputDecoration(
+              hintText: 'Enter your note here...',
+              border: OutlineInputBorder(),
+              contentPadding: EdgeInsets.all(12),
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton(
-              onPressed: () {
-                final text = _controller.text.trim();
-                Navigator.pop(context, text.isEmpty ? null : text);
-              },
-              child: const Text('Save'),
-            ),
-          ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 16),
         ],
       ),
     );

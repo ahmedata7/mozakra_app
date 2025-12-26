@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mozakra_app/ui_screens/home/bottom_items.dart';
 import 'package:mozakra_app/models/course_model.dart';
 import 'package:mozakra_app/services/subjects_data_service.dart';
+import 'package:mozakra_app/ui_screens/home/home_tab/recent_subject_loading.dart';
 import 'package:mozakra_app/ui_screens/show_pdf_screen/show_pdf_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -175,10 +176,7 @@ class _SubjectsSectionState extends State<SubjectsSection> {
     ];
 
     if (_isLoading) {
-      return const SizedBox(
-        height: 140,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return  RecentSubjectsLoading();
     }
 
     final subjectsToShow = displayedSubjects;

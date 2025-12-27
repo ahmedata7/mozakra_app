@@ -18,9 +18,9 @@ class _NotesScreenState extends State<NotesScreen> {
 
   final NotesService _notesService = NotesService();
   List<Note> _notes = [];
-  final List<Note> _pendingNotes = []; // For optimistic updates
+  final Set<String> _pendingNoteIds = <String>{};
   bool _isLoading = true;
-  String? _errorMessage;
+  bool _hasError = false;
 
   @override
   void initState() {
@@ -31,25 +31,26 @@ class _NotesScreenState extends State<NotesScreen> {
   Future<void> _loadNotes() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _hasError = false;
     });
 
     try {
       final notes = await _notesService.getUserNotes();
+      debugPrint('Loaded ${notes.length} notes from API');
       if (!mounted) return;
       setState(() {
         _notes = notes;
         _isLoading = false;
       });
     } catch (e) {
+      debugPrint('Failed to load notes: $e');
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = e.toString();
+        _hasError = true;
       });
     }
   }
-
   Future<void> _addNote() async {
     if (_notes.length >= _maxNotes) {
       _showSnackBar('Maximum of $_maxNotes notes reached.');
@@ -59,40 +60,34 @@ class _NotesScreenState extends State<NotesScreen> {
     final text = await _openEditor();
     if (text == null || text.trim().isEmpty) return;
 
-    // Optimistic update
-    final tempNote = Note(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      content: text,
-      ownerUsername: 'You',
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
-
-    setState(() {
-      _notes = [tempNote, ..._notes];
-      _pendingNotes.add(tempNote);
-    });
-
     try {
-      final createdNote = await _notesService.createNote(text);
-      
-      // Replace temp note with real note
+      debugPrint('Creating note...');
+      await _notesService.createNote(text);
+
+      if (!mounted) return;
+
+      // 🔥 الحل الحقيقي
       setState(() {
-        final index = _notes.indexWhere((note) => note.id == tempNote.id);
-        if (index != -1) {
-          _notes[index] = createdNote;
-        }
-        _pendingNotes.remove(tempNote);
+        _isLoading = true;
+        _hasError = false;
       });
+
+      final notes = await _notesService.getUserNotes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _notes = notes;
+        _isLoading = false;
+      });
+
     } catch (e) {
-      // Rollback optimistic update
-      setState(() {
-        _notes.remove(tempNote);
-        _pendingNotes.remove(tempNote);
-      });
-      _showSnackBar('Failed to create note: ${e.toString()}');
+      debugPrint('Failed to create note: $e');
+      _showSnackBar('Failed to create note.');
     }
   }
+
+
 
   Future<void> _editNote(Note note) async {
     if (note.isSharedWithCurrentUser) {
@@ -101,52 +96,48 @@ class _NotesScreenState extends State<NotesScreen> {
     }
 
     final text = await _openEditor(initialText: note.content);
-    if (text == null || text.trim().isEmpty) return;
+    if (text == null) return;
 
-    final originalContent = note.content;
-    
-    // Optimistic update
-    setState(() {
-      final index = _notes.indexWhere((n) => n.id == note.id);
-      if (index != -1) {
-        _notes[index] = note.copyWith(content: text, updatedAt: DateTime.now());
-      }
-    });
+    setState(() => _pendingNoteIds.add(note.id));
 
     try {
-      await _notesService.updateNote(note.id, text);
-    } catch (e) {
-      // Rollback optimistic update
+      final updated = await _notesService.updateNote(note.id, text);
+      if (!mounted) return;
       setState(() {
         final index = _notes.indexWhere((n) => n.id == note.id);
         if (index != -1) {
-          _notes[index] = note.copyWith(content: originalContent);
+          _notes[index] = updated;
         }
+        _pendingNoteIds.remove(note.id);
       });
-      _showSnackBar('Failed to update note: ${e.toString()}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _pendingNoteIds.remove(note.id));
+      _showSnackBar('Failed to update note.');
     }
   }
 
-  Future<void> _deleteNote(Note note) async {
+  Future<bool> _deleteNote(Note note) async {
     if (note.isSharedWithCurrentUser) {
       _showSnackBar('You can only delete your own notes.');
-      return;
+      return false;
     }
 
-    // Optimistic update
-    final originalNotes = List<Note>.from(_notes);
-    setState(() {
-      _notes.removeWhere((n) => n.id == note.id);
-    });
+    setState(() => _pendingNoteIds.add(note.id));
 
     try {
       await _notesService.deleteNote(note.id);
-    } catch (e) {
-      // Rollback optimistic update
+      if (!mounted) return false;
       setState(() {
-        _notes = originalNotes;
+        _notes.removeWhere((n) => n.id == note.id);
+        _pendingNoteIds.remove(note.id);
       });
-      _showSnackBar('Failed to delete note: ${e.toString()}');
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      setState(() => _pendingNoteIds.remove(note.id));
+      _showSnackBar('Failed to delete note.');
+      return false;
     }
   }
 
@@ -208,7 +199,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                if (_errorMessage != null)
+                if (_hasError)
                   IconButton(
                     onPressed: _loadNotes,
                     icon: const Icon(Icons.refresh, color: Colors.white),
@@ -232,8 +223,6 @@ class _NotesScreenState extends State<NotesScreen> {
           Expanded(
             child: _isLoading
                 ? _buildLoadingState()
-                : _errorMessage != null
-                    ? _buildErrorState()
                     : _notes.isEmpty
                         ? _buildEmptyState()
                         : _buildNotesList(),
@@ -280,57 +269,7 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
-  Widget _buildErrorState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: const Icon(
-                Icons.error_outline,
-                size: 44,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'Error loading notes',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _errorMessage!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: _loadNotes,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black87,
-              ),
-              child: const Text('Try again'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+
 
   Widget _buildEmptyState() {
     return Center(
@@ -362,7 +301,7 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Create quick notes and share them with friends.',
+              'Create quick notes and access them anywhere.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
@@ -391,8 +330,8 @@ class _NotesScreenState extends State<NotesScreen> {
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final note = _notes[index];
-        final isPending = _pendingNotes.contains(note);
-        
+        final isPending = _pendingNoteIds.contains(note.id);
+
         return NoteListTile(
           note: note,
           isPending: isPending,

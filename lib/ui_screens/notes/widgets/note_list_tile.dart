@@ -6,7 +6,8 @@ class NoteListTile extends StatelessWidget {
   final Note note;
   final bool isPending;
   final VoidCallback onTap;
-  final VoidCallback onDelete;
+  final Future<bool> Function() onDelete;
+
 
   const NoteListTile({
     super.key,
@@ -23,7 +24,7 @@ class NoteListTile extends StatelessWidget {
         : note.createdAt != null
             ? _formatDate(note.createdAt!)
             : 'Unknown date';
-
+    final content = note.content.trim();
     return Opacity(
       opacity: isPending ? 0.6 : 1.0,
       child: Dismissible(
@@ -49,8 +50,8 @@ class NoteListTile extends StatelessWidget {
             );
             return false;
           }
-          
-          return await showDialog<bool>(
+
+          final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (context) {
                   return AlertDialog(
@@ -70,8 +71,10 @@ class NoteListTile extends StatelessWidget {
                 },
               ) ??
               false;
+
+          if (!confirmed) return false;
+          return await onDelete();
         },
-        onDismissed: (_) => onDelete(),
         child: Material(
           color: Colors.white.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(16),
@@ -83,15 +86,20 @@ class NoteListTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+
                   Text(
-                    note.content,
-                    maxLines: 3,
+                    content.isNotEmpty ? content : '— No content —',
+                    maxLines: 4,
+                    softWrap: true,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black.withValues(alpha: 0.87),
-                      height: 1.25,
+                      color: content.isNotEmpty
+                          ? Colors.black.withValues(alpha: 0.87)
+                          : Colors.black.withValues(alpha: 0.45),
+                      height: 1.3,
+                      fontStyle: content.isNotEmpty ? FontStyle.normal : FontStyle.italic,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -155,7 +163,37 @@ class NoteListTile extends StatelessWidget {
                           )
                         else ...[
                           IconButton(
-                            onPressed: onDelete,
+                            onPressed: () async {
+                              final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) {
+                                      return AlertDialog(
+                                        title: const Text('Delete note?'),
+                                        content: const Text('This action can\'t be undone.'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(context, false),
+                                            child: const Text('Cancel'),
+                                          ),
+                                          FilledButton(
+                                            onPressed: () => Navigator.pop(context, true),
+                                            child: const Text('Delete'),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  ) ??
+                                  false;
+
+                              if (!confirmed) return;
+                              final ok = await onDelete();
+                              if (!context.mounted) return;
+                              if (!ok) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Failed to delete note.')),
+                                );
+                              }
+                            },
                             icon: const Icon(Icons.delete_outline),
                             color: Colors.black.withValues(alpha: 0.55),
                             tooltip: 'Delete',

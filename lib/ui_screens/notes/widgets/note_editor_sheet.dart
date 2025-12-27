@@ -11,18 +11,11 @@ class NoteEditorSheet extends StatefulWidget {
 
 class _NoteEditorSheetState extends State<NoteEditorSheet> {
   late TextEditingController _controller;
-  bool _isEmpty = true;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialText ?? '');
-    _isEmpty = (widget.initialText ?? '').trim().isEmpty;
-    _controller.addListener(() {
-      setState(() {
-        _isEmpty = _controller.text.trim().isEmpty;
-      });
-    });
   }
 
   @override
@@ -55,7 +48,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
               ),
               const Spacer(),
               TextButton(
-                onPressed: _isEmpty ? null : () => Navigator.pop(context, _controller.text),
+                onPressed: () => Navigator.pop(context, _controller.text),
                 child: const Text('Save'),
               ),
             ],

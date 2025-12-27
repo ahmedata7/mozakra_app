@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       HomeScreenItms(),
       SubjectsScreen(),
       VideoCoursesScreen(),
-      const NotesScreen(),
+      NotesScreen(),
     ];
   }
 
@@ -160,8 +160,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
         backgroundColor: Colors.transparent,
         body: _isNavigatingToSubjects
-          ? const Center(child: CircularProgressIndicator())
-          : tabs[_selectedIndex],
+            ? const Center(child: CircularProgressIndicator())
+            : IndexedStack(
+          index: _selectedIndex,
+          children: tabs,
+        ),
 
         bottomNavigationBar: Padding(
           padding: const EdgeInsets.all(8.0),
